@@ -19,11 +19,10 @@ CORPUS_TAG=$(grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' DESIGN.md | head -n1)
 FORK_GUARD="    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository"
 
 # Workflows intentionally exempt from the fleet runner rule (the fork guard and
-# self-hosted runs-on). The CAA bot reacts to pull_request_target and
-# issue_comment and runs on GitHub's hosted image by design. Exemption is by
-# basename so the same rule holds for a scratch copy. Exempt workflows still
-# obey the commit-SHA action-pin rule.
-EXEMPT_WORKFLOWS=" cla.yml "
+# self-hosted runs-on). None at present. Exemption is by basename so the same
+# rule holds for a scratch copy. Exempt workflows still obey the commit-SHA
+# action-pin rule.
+EXEMPT_WORKFLOWS=" "
 
 is_exempt() {
   local name
