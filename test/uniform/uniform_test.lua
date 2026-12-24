@@ -1,5 +1,5 @@
 -- test/uniform: the uniform behaviour rules U1 to U16 of IMPLEMENTING.md
--- (vendored from serialize v2.1.4) that this port proves with its own tests.
+-- (vendored from serialize v2.3.0) that this port proves with its own tests.
 -- Run by `make test T=uniform` from the repository root. Each test names its
 -- rule. Unit tests: no real time, no sockets, no network: io only reads the
 -- repository's documents.
@@ -354,7 +354,7 @@ function TestDocumentationReferences()
   end
   for _, path in ipairs({ "README.md", "DESIGN.md", ".github/workflows/ci.yml" }) do
     local text = read(path)
-    check(text:find("v2.1.4", 1, true) ~= nil, path .. " states the reference pin")
+    check(text:find("0ecb1471b012cd55120243ea31bb47b68393d73c", 1, true) ~= nil, path .. " states the reference pin")
   end
   for _, path in ipairs({ "DESIGN.md", "ROADMAP.md", "docs/roadmap.sexp" }) do
     local text = read(path)
@@ -362,7 +362,8 @@ function TestDocumentationReferences()
     check(text:find("2.1.3 rulings", 1, true) == nil, path .. " dates the rulings to 2.1.3")
   end
   local readme = read("README.md")
-  check(readme:find("version 2.1.3", 1, true) ~= nil, "README.md states the port version")
+  check(readme:find("The port is version 2.2.0", 1, true) ~= nil, "README.md states the port version")
+  check(readme:find("format version 2.1", 1, true) ~= nil, "README.md states the format version")
   for _, lua in ipairs({ "Lua 5.4", "Lua 5.3", "Lua 5.5", "Lua 5.1", "Lua 5.2", "LuaJIT" }) do
     check(readme:find(lua, 1, true) ~= nil, "README.md names " .. lua)
   end
