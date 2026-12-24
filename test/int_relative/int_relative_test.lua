@@ -34,7 +34,7 @@ function TestSerializeIntRelative()
   local records = C.parseVectors("conformance/int_relative.txt")
   for _, rec in ipairs(records) do C.runRecord(rec) end
   print("int_relative conformance records: " .. #records)
-  check(#records == 49, "record count " .. #records)
+  check(#records == 39, "record count " .. #records)
 
   local ValueOutOfRange = serialize.Refusal.ValueOutOfRange
   local NonCanonical = serialize.Refusal.NonCanonical
@@ -54,14 +54,14 @@ function TestSerializeIntRelative()
     local ok = rs:serializeIntRelative(previous, h)
     return ok, rs:error(), h.value
   end
-  for _, difference in ipairs({ 1, 2, 6, 7, 23, 24, 280, 281, 4377, 4378, 69914 }) do
+  for _, difference in ipairs({ 1, 2, 5, 6, 21, 22, 277, 278, 4373, 4374, 69909 }) do
     local ok, err, value = absolute(1000, 1000 + difference)
     check(ok == false and err == NonCanonical and value == -5,
       "absolute tier with difference " .. difference .. ": " .. tostring(err))
   end
   do
-    local ok, err, value = absolute(1000, 1000 + 69915)
-    check(ok and err == nil and value == 1000 + 69915, "the first absolute difference is accepted")
+    local ok, err, value = absolute(1000, 1000 + 69910)
+    check(ok and err == nil and value == 1000 + 69910, "the first absolute difference is accepted")
     -- the domain and ordering rule comes first: past the domain with a small
     -- difference is value_out_of_range, and so is not increasing
     ok, err = absolute(2147483647 - 3, 2147483648)
@@ -75,7 +75,7 @@ function TestSerializeIntRelative()
   end
   -- the writer takes the first tier the difference fits, so it never writes a
   -- non-canonical absolute tier: every round trip at the tier edges reads back
-  for _, difference in ipairs({ 1, 6, 7, 23, 24, 280, 281, 4377, 4378, 69914, 69915 }) do
+  for _, difference in ipairs({ 1, 5, 6, 21, 22, 277, 278, 4373, 4374, 69909, 69910 }) do
     local ws = serialize.WriteStream.new(8)
     check(ws:serializeIntRelative(10, { value = 10 + difference }), "write difference " .. difference)
     ws:flush()
@@ -186,4 +186,34 @@ function TestSerializeIntRelative()
       raises(function() serialize.MeasureStream.new():serializeIntRelative(0, { value = current }) end, want)
     end
   end
+end
+
+-- STANDARD.md int_relative: each bounded tier holds exactly a power of two
+-- values, so its payload wastes no bit. Every difference up to the first
+-- absolute one costs exactly its tier's width, on the write and on the measure,
+-- and round trips. One value too many in a tier costs that tier a bit (format
+-- 2.0 did, in all five) and one too few moves its neighbour: either is red here.
+function TestIntRelativeTiers()
+  local tiers = { { 1, 1 }, { 5, 4 }, { 21, 7 }, { 277, 12 }, { 4373, 17 }, { 69909, 22 }, { 69910, 38 } }
+  local previous = 1000
+  local tier = 1
+  for difference = 1, 69910 do
+    if difference > tiers[tier][1] then tier = tier + 1 end
+    local bits = tiers[tier][2]
+    local current = previous + difference
+    local ws = serialize.WriteStream.new(8)
+    check(ws:serializeIntRelative(previous, { value = current }), "write difference " .. difference)
+    check(ws:bitsProcessed() == bits,
+      "difference " .. difference .. " wrote " .. ws:bitsProcessed() .. " bits, want " .. bits)
+    ws:flush()
+    local ms = serialize.MeasureStream.new()
+    check(ms:serializeIntRelative(previous, { value = current }), "measure difference " .. difference)
+    check(ms:bitsProcessed() == bits,
+      "difference " .. difference .. " measured " .. ms:bitsProcessed() .. " bits, want " .. bits)
+    local rs = serialize.ReadStream.new(ws:data())
+    local h = {}
+    check(rs:serializeIntRelative(previous, h) and h.value == current and rs:bitsProcessed() == bits
+      and rs:serializeEnd(), "round trip difference " .. difference .. ": " .. tostring(rs:error()))
+  end
+  check(tier == #tiers, "the walk ended in tier " .. tier)
 end

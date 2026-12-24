@@ -7,18 +7,20 @@ three streams), the `Makefile` and its runner, and `test/smoke/`. Every later
 card creates ONE family file named in (h), and its own `test/<card>/`
 directory, and needs to decide nothing that is decided here.
 
-**The sources.** The wire is [STANDARD.md](STANDARD.md), format version 2.0,
+**The sources.** The wire is [STANDARD.md](STANDARD.md), format version 2.1,
 and the corpus is [conformance/](conformance/) with its negative controls in
 [conformance-controls/](conformance-controls/); STANDARD.md, IMPLEMENTING.md and
 both directories are vendored VERBATIM from
-[mas-bandwidth/serialize](https://github.com/mas-bandwidth/serialize) at tag
-`v2.1.4` (standard 2.1, format 2.0 — the `rejected` refusal reason,
+[mas-bandwidth/serialize](https://github.com/mas-bandwidth/serialize) at commit
+`0ecb1471b012cd55120243ea31bb47b68393d73c` (library release v2.3.0:
+format 2.1, whose int_relative bounded tiers hold exactly 4, 16, 256, 4096 and
+65536 values; the `rejected` refusal reason,
 IMPLEMENTING.md's uniform rules U1–U16 with the 2.1.1 rulings on U3, U6, U9
 and U15, the 2.1.4 statements of U7, U11 and U16, and the `reject` step), by
-`tools/revendor.sh v2.1.4`, and CI
-diffs them against the tag on
+`tools/revendor.sh <commit>`, and CI
+diffs them against that commit on
 every run. Where STANDARD.md is silent,
-[serialize.go](https://github.com/mas-bandwidth/serialize.go) `v2.1.1` (module
+[serialize.go](https://github.com/mas-bandwidth/serialize.go) `v2.2.0` (module
 `github.com/mas-bandwidth/serialize.go/v2`) is the reference for behaviour
 (IMPLEMENTING.md, "Sources"), and the fuzz oracle;
 [serialize.js](https://github.com/mas-bandwidth/serialize.js) (commit

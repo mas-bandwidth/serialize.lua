@@ -13,13 +13,13 @@ WORKFLOWS_DIR=".github/workflows"
 LUA_VERSION=$(sed -n 's/^LUA_VERSION[[:space:]]*:= //p' Makefile)
 LUA_SHA256=$(sed -n 's/^LUA_SHA256[[:space:]]*:= //p' Makefile)
 LUA_URL="https://www.lua.org/ftp/lua-${LUA_VERSION}.tar.gz"
-# The corpus pin (DESIGN.md, "The sources"): mas-bandwidth/serialize's tag.
-CORPUS_TAG=$(grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' DESIGN.md | head -n1)
+# The corpus pin (DESIGN.md, "The sources"): mas-bandwidth/serialize's commit.
+CORPUS_REF=$(grep -oE '[0-9a-f]{40}' DESIGN.md | head -n1)
 
-FORK_GUARD="    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository"
+# Every job runs on this GitHub image.
+RUNNER_IMAGE="ubuntu-24.04"
 
-# Workflows intentionally exempt from the fleet runner rule (the fork guard and
-# self-hosted runs-on). None at present. Exemption is by basename so the same
+# Workflows intentionally exempt from the runner rule. None at present. Exemption is by basename so the same
 # rule holds for a scratch copy. Exempt workflows still obey the commit-SHA
 # action-pin rule.
 EXEMPT_WORKFLOWS=" "
@@ -58,31 +58,29 @@ check_ci() {
     echo "check-ci FAIL: ci.yml does not run \"make test\""
     f=1
   fi
-  if ! grep -qF "$CORPUS_TAG" "$ci"; then
-    echo "check-ci FAIL: ci.yml does not pin the corpus tag $CORPUS_TAG from DESIGN.md"
+  if [ -z "$CORPUS_REF" ] || ! grep -qE "^[[:space:]]*SERIALIZE_REF:[[:space:]]*$CORPUS_REF([[:space:]]|$)" "$ci"; then
+    echo "check-ci FAIL: ci.yml does not pin the corpus commit ${CORPUS_REF:-(none)} from DESIGN.md"
     f=1
   fi
   return "$f"
 }
 
-# check_runner_rule: the repository is public and its runners are the fleet's
-# own, so every job carries the fork guard on the line before its runs-on, and
-# no job runs on a hosted image.
+# check_runner_rule: the repository is public, and self-hosted runners take no
+# job from a public repository, so a job that names one waits until GitHub
+# cancels it. Every job runs on the one pinned GitHub image, never a floating one.
 check_runner_rule() {
   local wf="$1"
   local f=0
-  local ln unguarded
-  unguarded=$(awk -v guard="$FORK_GUARD" '
-    /^[[:space:]]+runs-on:/ { if (prev != guard) print NR }
-    NF { prev = $0 }
-  ' "$wf")
-  if [ -n "$unguarded" ]; then
-    echo "check-ci FAIL: $wf: a job runs without the fork guard (runs-on at line $(echo $unguarded | tr ' ' ','))"
+  local wrong
+  if ! grep -qE '^[[:space:]]+runs-on:' "$wf"; then
+    echo "check-ci FAIL: $wf: no job declares runs-on"
     f=1
   fi
-  if grep -nE '^[[:space:]]+runs-on:.*(ubuntu|macos|windows)-' "$wf" >/dev/null 2>&1; then
-    ln=$(grep -nE '^[[:space:]]+runs-on:.*(ubuntu|macos|windows)-' "$wf" | head -n1 | cut -d: -f1)
-    echo "check-ci FAIL: $wf: a job runs on a hosted image, not the fleet (line $ln)"
+  wrong=$(grep -nE '^[[:space:]]+runs-on:' "$wf" \
+    | grep -vE "^[0-9]+:[[:space:]]+runs-on:[[:space:]]*${RUNNER_IMAGE}[[:space:]]*$" \
+    | cut -d: -f1 || true)
+  if [ -n "$wrong" ]; then
+    echo "check-ci FAIL: $wf: a job does not run on $RUNNER_IMAGE (line $(echo $wrong | tr ' ' ','))"
     f=1
   fi
   return "$f"
@@ -108,7 +106,7 @@ check_action_pins() {
   return "$f"
 }
 
-# check_workflows applies the fleet runner rule and the action-pin rule to every
+# check_workflows applies the runner rule and the action-pin rule to every
 # workflow in the directory, not just to ci.yml.
 check_workflows() {
   local dir="$1"
@@ -148,23 +146,31 @@ if check_ci "$scratch"; then
 fi
 echo "check-ci control: the pasted sha256 was refused, as required"
 
-# Self-control: a copy with the fork guard dropped from every job must FAIL.
-grep -vF "$FORK_GUARD" "$CI_FILE" > "$scratch"
+# Self-control: a copy whose jobs run on a floating image must FAIL.
+sed 's|^\([[:space:]]*runs-on:\).*|\1 ubuntu-latest|' "$CI_FILE" > "$scratch"
 if check_runner_rule "$scratch"; then
-  echo "check-ci CONTROL FAIL: expected a job without the fork guard to be refused"
+  echo "check-ci CONTROL FAIL: expected a floating image to be refused"
   exit 1
 fi
-echo "check-ci control: the unguarded jobs were refused, as required"
+echo "check-ci control: the floating image was refused, as required"
 
-# Self-control: a hosted runner planted in a workflow OTHER than ci.yml must
-# FAIL, proving the fleet rule reaches every workflow file.
-cp "$WORKFLOWS_DIR"/*.yml "$scratch_dir"/
-sed -i 's|^\([[:space:]]*runs-on:\).*|\1 ubuntu-latest|' "$scratch_dir/nightly-conformance.yml"
-if check_workflows "$scratch_dir"; then
-  echo "check-ci CONTROL FAIL: expected a hosted runner in another workflow to be refused"
+# Self-control: a corpus pin that is not DESIGN.md's must FAIL.
+sed 's|^\([[:space:]]*SERIALIZE_REF:\).*|\1 v2.3.0|' "$CI_FILE" > "$scratch"
+if check_ci "$scratch"; then
+  echo "check-ci CONTROL FAIL: expected a different corpus pin to be refused"
   exit 1
 fi
-echo "check-ci control: a hosted runner in another workflow was refused, as required"
+echo "check-ci control: a different corpus pin was refused, as required"
+
+# Self-control: a self-hosted runner planted in a workflow OTHER than ci.yml
+# must FAIL, proving the runner rule reaches every workflow file.
+cp "$WORKFLOWS_DIR"/*.yml "$scratch_dir"/
+sed 's|^\([[:space:]]*runs-on:\).*|\1 [self-hosted, Linux, X64]|' "$WORKFLOWS_DIR/nightly-conformance.yml" > "$scratch_dir/nightly-conformance.yml"
+if check_workflows "$scratch_dir"; then
+  echo "check-ci CONTROL FAIL: expected a self-hosted runner in another workflow to be refused"
+  exit 1
+fi
+echo "check-ci control: a self-hosted runner in another workflow was refused, as required"
 
 # Self-control: a mutable action tag planted in a workflow OTHER than ci.yml
 # must FAIL, proving the commit-SHA pin rule reaches every workflow file.

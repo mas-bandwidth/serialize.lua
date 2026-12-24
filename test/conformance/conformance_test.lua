@@ -773,7 +773,8 @@ end
 -- that lives in more than one place in this port (a ranged int is also
 -- int_relative's bounded payload and a string's length, as STANDARD.md
 -- defines them) is deleted in each place, so the reader has that one rule
--- deleted and nothing else.
+-- deleted and nothing else. (int_relative's payload has no range rule since
+-- format 2.1: its tiers hold exactly a power of two values.)
 local CONTROLS = {
   {
     name = "align-padding", rule = "readers must verify that the alignment padding bits are zero",
@@ -796,7 +797,6 @@ local CONTROLS = {
     name = "ranged-range", rule = "a ranged int whose offset is past the span is refused",
     patches = {
       { "src/serialize_int.lua", "    if offset > span then\n", "    if offset > span and false then\n" },
-      { "src/serialize_int_relative.lua", "if offset > b.max - b.min then", "if offset > b.max - b.min and false then" },
       { "src/serialize_bytes.lua", "if length > bufferSize - 1 then return s:_fail(VALUE_OUT_OF_RANGE) end",
         "if length > bufferSize - 1 and false then return s:_fail(VALUE_OUT_OF_RANGE) end" },
     },

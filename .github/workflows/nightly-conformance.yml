@@ -1,7 +1,7 @@
 name: nightly conformance
 
-# A functional test, nightly on the fleet: this port against the CURRENT C/C++
-# data. ci.yml checks the vendored corpus against the pinned tag on every push;
+# A functional test, nightly: this port against the CURRENT C/C++
+# data. ci.yml checks the vendored corpus against the pinned commit on every push;
 # this job checks the port against mas-bandwidth/serialize main as it stands
 # tonight. serialize has no corpus generator (the corpus is hand-authored by
 # design, conformance.cpp says why), so the committed upstream corpus is the
@@ -30,8 +30,7 @@ on:
 jobs:
   conformance:
     name: the port against mas-bandwidth/serialize main
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, Linux, X64, nightly]
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4

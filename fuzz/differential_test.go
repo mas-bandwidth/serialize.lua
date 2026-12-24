@@ -619,13 +619,23 @@ func randOp() op {
 		o.val128 = serialize.Int128From64(whole).Lsh(uint(o.fb))
 	case 13: // int_relative
 		o.kind = "intrel"
-		switch rng.IntN(3) {
+		// every bounded tier of format 2.1, and one past the last
+		tiers := [][2]int64{{2, 5}, {6, 21}, {22, 277}, {278, 4373}, {4374, 69909}, {69910, 69910}}
+		switch rng.IntN(5) {
 		case 0:
 			o.prev = 0
 			o.valI = 1
 		case 1:
 			o.prev = math.MaxInt32 - 1
 			o.valI = math.MaxInt32
+		case 2, 3:
+			tier := tiers[rng.IntN(len(tiers))]
+			difference := randRange(tier[0], tier[1])
+			if rng.IntN(3) == 0 {
+				difference = tier[rng.IntN(2)]
+			}
+			o.prev = int32(randRange(0, math.MaxInt32-difference))
+			o.valI = int64(o.prev) + difference
 		default:
 			o.prev = int32(randRange(0, math.MaxInt32-1))
 			o.valI = randRange(int64(o.prev)+1, math.MaxInt32)
